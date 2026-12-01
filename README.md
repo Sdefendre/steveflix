@@ -1,53 +1,61 @@
 # STEVEFLIX
 
-A streaming-style personal watchlist Progressive Web App (PWA) built with plain HTML, CSS, and vanilla JavaScript, hosted on GitHub Pages.
+A streaming-style personal watchlist that runs as a Progressive Web App. Plain HTML, CSS, and vanilla JavaScript, hosted on GitHub Pages.
 
 **Live:** [sdefendre.github.io/steveflix](https://sdefendre.github.io/steveflix/)
 
-## Features
+## What it does
 
-- **Featured hero banner** — daily rotating pick from your watchlist with backdrop art, synopsis, release info, trailer link, and quick details.
-- **Horizontal carousels** — browse titles grouped by watch status, streaming platform, Movies, and TV Shows.
-- **Instant search** — filter across all titles in real time from the top navigation bar.
-- **Rich detail modal** — view synopses, personal ratings and reviews, where-to-watch links, release and digital dates, cast/director/creators, genres, scores, and theater ticket notes.
-- **Foldable & mobile layout** — responsive design with split-pane support for dual-screen and foldable displays.
-- **Installable offline PWA** — includes `manifest.webmanifest`, app icons, and a service worker (`sw.js`) for offline caching.
+- **Daily pick banner.** The hero highlights one title from the To Watch list, rotating by day of the month, with synopsis, release date, streaming service, and trailer link.
+- **Rows by state.** Titles are grouped into Continue Watching, My List (out now), Coming Soon, and Finished, plus per-service rows like "On Netflix" when a service has more than one title.
+- **Live search.** The nav search filters every title by name, cast, genre, service, and notes as you type.
+- **Detail view.** Clicking a card opens a modal with synopsis, your rating and review, where-to-watch links, release and digital dates, seasons and schedule, cast, director, creators, genres, and review scores.
+- **Foldable layout.** On dual-screen devices the open title docks beside the list instead of covering it.
+- **Installable and offline.** A web app manifest and service worker let the app install to a home screen and load offline.
 
 ## Stack
 
-- Plain HTML, CSS, and vanilla JavaScript (no framework or build step)
-- Service Worker (`sw.js`) + Web App Manifest (`manifest.webmanifest`)
-- Static poster assets in `posters/`
-- GitHub Pages hosting (`.nojekyll`)
+- Plain HTML, CSS, and vanilla JavaScript. No framework, no build step.
+- Service worker (`sw.js`) and web app manifest (`manifest.webmanifest`).
+- Poster art in `posters/`.
+- GitHub Pages with `.nojekyll`.
 
-## Running Locally
+## Run locally
 
-Serve the repository root with any static file server (recommended so the service worker and manifest load properly):
+Serve the repo root so the manifest and service worker resolve:
 
 ```bash
 python3 -m http.server 8000
 ```
 
-Then open `http://localhost:8000`. You can also open `index.html` directly in a browser for quick inspection.
+Open `http://localhost:8000`. The service worker registers only on HTTPS or localhost.
+
+Opening `index.html` straight from disk shows the layout, but the manifest and service worker won't register.
 
 ## Deployment
 
-Deployed automatically via GitHub Pages from the `main` branch.
+GitHub Pages serves the `main` branch. Push to `main` and the site updates.
 
 ## Structure
 
 ```text
 steveflix/
-  index.html            # Complete app markup, styles, watchlist data, and UI logic
-  manifest.webmanifest  # PWA manifest
-  sw.js                 # Offline cache service worker
-  posters/              # Cached poster and backdrop artwork
-  apple-touch-icon.png  # iOS home screen icon
-  icon-192.png          # PWA icon (192x192)
-  icon-512.png          # PWA icon (512x512)
-  .nojekyll             # Disables Jekyll processing on GitHub Pages
+  index.html            app markup, styles, title data, and UI logic
+  manifest.webmanifest  web app manifest
+  sw.js                 service worker with offline cache
+  posters/              poster and backdrop images
+  icon-192.png          PWA icon, 192x192
+  icon-512.png          PWA icon, 512x512
+  apple-touch-icon.png  iOS home screen icon
+  .nojekyll             disables Jekyll processing on GitHub Pages
 ```
+
+Watchlist data lives in the `SEED` object at the top of the script in `index.html`.
+
+## Contributing
+
+Issues and pull requests are welcome. Keep changes to the app shell small and check them in a browser before opening a PR.
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE) © Steve Defendre
