@@ -76,11 +76,17 @@ jobs:
             };
             // Column of an image in a row, whether or not that row uses the optional leading pipe.
             const cellAt = (line, at) => line.slice(0, at).split('|').length - 1 - (/^\s*\|/.test(line) ? 1 : 0);
+            // Label on the same line as its image: "**Before:** ![shot](url)".
+            const inlineLabel = (prefix) => ((prefix.replace(/<[^>]*>/g, ' ').match(/\b(before|after)\b[\s*_:~-]*$/i)) || [])[1]?.toLowerCase();
             const found = new Set();
             let label;
             let header;
             let inTable = false;
-            const raw = stripCode((pr.body || '').replace(/<!--[\s\S]*?-->/g, ''));
+            // HTML image tags can wrap across lines; join each tag so it lands on one line.
+            const prepped = (pr.body || '')
+              .replace(/<!--[\s\S]*?-->/g, '')
+              .replace(/<img\b[^>]*>/gi, (t) => t.replace(/\s*\n\s*/g, ' '));
+            const raw = stripCode(prepped);
             // Reference-style images (![Before][before] with [before]: https://x) render like inline images.
             const defs = new Map();
             const kept = [];
@@ -113,6 +119,7 @@ jobs:
                 if (!hosted(url)) continue;
                 let ks = both(alt);
                 if (!ks.length && row && header) ks = both(header[cellAt(line, m.index)] || '');
+                if (!ks.length) { const l = inlineLabel(line.slice(0, m.index)); if (l) ks = [l]; }
                 if (!ks.length && label) ks = [label];
                 ks.forEach((k) => found.add(k));
               }
