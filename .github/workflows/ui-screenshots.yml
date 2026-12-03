@@ -1,0 +1,130 @@
+name: UI screenshots
+
+# Enforces: every UI PR needs real GitHub-hosted Before and After screenshots.
+# Escape hatch: a human adds the "no-screenshots" label.
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: ui-screenshots-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  before-after:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            // Root static site: index.html, service worker, manifest, icons, and css.
+            const UI = /^(index\.html|sw\.js|manifest\.webmanifest|.+\.(png|jpe?g|gif|webp|svg|ico|css))$/;
+            const IGNORE = /(^|\/)(__tests__|tests?|e2e)\/|\.(test|spec)\.[jt]sx?$/;
+            const LABEL = 'no-screenshots';
+            const pr = context.payload.pull_request;
+            const { owner, repo } = context.repo;
+            if (pr.labels.some((l) => l.name === LABEL)) return core.notice(`Label "${LABEL}" present: screenshot check skipped.`);
+            const files = await github.paginate(github.rest.pulls.listFiles, { owner, repo, pull_number: pr.number, per_page: 100 });
+            const ui = files.map((f) => f.filename).filter((f) => UI.test(f) && !IGNORE.test(f));
+            if (!ui.length) return core.info('No UI files changed.');
+
+            // GitHub-hosted image: PR uploads, or a raw/blob image path in this repo.
+            const hosted = (u) => {
+              let x;
+              try { x = new URL(u); } catch { return false; }
+              const h = x.hostname.toLowerCase();
+              const p = decodeURIComponent(x.pathname).toLowerCase();
+              const here = `/${owner}/${repo}/`.toLowerCase();
+              const img = /\.(png|jpe?g|gif|webp|svg)$/.test(p);
+              if (x.protocol !== 'https:') return false;
+              if (h === 'user-images.githubusercontent.com' || h === 'private-user-images.githubusercontent.com') return p.length > 1;
+              if (h === 'github.com') return /^\/user-attachments\/assets\/[\w-]+$/.test(p) || (img && p.startsWith(here) && /^\/[^/]+\/[^/]+\/(blob|raw)\//.test(p));
+              if (h === 'raw.githubusercontent.com') return img && p.startsWith(here);
+              return false;
+            };
+            // Rendered content only: HTML comments, fenced code blocks, and inline code are not screenshots.
+            const stripCode = (text) => {
+              const out = [];
+              let fence;
+              for (const line of text.split(/\r?\n/)) {
+                const m = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
+                if (fence) {
+                  if (m && m[1][0] === fence[0] && m[1].length >= fence.length && !m[2].trim()) fence = undefined;
+                  out.push('');
+                  continue;
+                }
+                if (m && !(m[1][0] === '`' && m[2].includes('`'))) { fence = m[1]; out.push(''); continue; }
+                out.push(line.replace(/`+[^`\n]*`+/g, ' '));
+              }
+              return out;
+            };
+            // An image is Before/After by its alt text, its table column header, or the nearest label line above it.
+            const kind = (s) => (String(s).match(/\b(before|after)\b/i) || [])[1]?.toLowerCase();
+            const both = (s) => ['before', 'after'].filter((k) => new RegExp(`\\b${k}\\b`, 'i').test(s));
+            const IMG = /!\[([^\]]*)\]\(\s*<?([^)\s>]*)|<img\b([^>]*)>/gi;
+            const isDelim = (s) => /^[\s|:-]+$/.test(s) && s.includes('|') && s.includes('-');
+            const cells = (s) => {
+              const c = s.split('|').map((x) => x.trim());
+              if (c[0] === '') c.shift();
+              if (c[c.length - 1] === '') c.pop();
+              return c;
+            };
+            // Column of an image in a row, whether or not that row uses the optional leading pipe.
+            const cellAt = (line, at) => line.slice(0, at).split('|').length - 1 - (/^\s*\|/.test(line) ? 1 : 0);
+            // Label on the same line as its image: "**Before:** ![shot](url)".
+            const inlineLabel = (prefix) => ((prefix.replace(/<[^>]*>/g, ' ').match(/\b(before|after)\b[\s*_:~-]*$/i)) || [])[1]?.toLowerCase();
+            const found = new Set();
+            let label;
+            let header;
+            let inTable = false;
+            // HTML image tags can wrap across lines; join each tag so it lands on one line.
+            const prepped = (pr.body || '')
+              .replace(/<!--[\s\S]*?-->/g, '')
+              .replace(/<img\b[^>]*>/gi, (t) => t.replace(/\s*\n\s*/g, ' '));
+            const raw = stripCode(prepped);
+            // Reference-style images (![Before][before] with [before]: https://x) render like inline images.
+            const defs = new Map();
+            const kept = [];
+            for (const line of raw) {
+              const d = line.match(/^ {0,3}\[([^\]]+)\]:\s*<?(\S+?)>?(?:\s+["'(].*)?$/);
+              if (d) defs.set(d[1].toLowerCase().replace(/\s+/g, ' '), d[2]);
+              else kept.push(line);
+            }
+            const lines = kept.map((line) => line.replace(/!\[([^\]]*)\]\[([^\]]*)\]/g, (m, alt, ref) => {
+              const url = defs.get((ref || alt).toLowerCase().replace(/\s+/g, ' '));
+              return url ? `![${alt}](${url})` : m;
+            }));
+            for (let i = 0; i < lines.length; i++) {
+              const line = lines[i];
+              const piped = line.includes('|');
+              const delim = isDelim(line);
+              // GFM tables: a header row directly above a separator row, with or without the optional leading pipe.
+              if (!inTable && piped && !delim && isDelim(lines[i + 1] || '')) { header = cells(line); inTable = true; }
+              else if (inTable && !piped) { inTable = false; header = undefined; }
+              const row = inTable && piped && !delim;
+              const imgs = [...line.matchAll(IMG)];
+              if (!imgs.length) {
+                if (!row && !delim && /^\W*(\w+\W+){0,2}(before|after)\b/i.test(line)) label = kind(line);
+                continue;
+              }
+              for (const m of imgs) {
+                const attr = (n) => (m[3]?.match(new RegExp(`\\b${n}\\s*=\\s*["']?([^"'>]*)`, 'i')) || [])[1];
+                const url = m[3] === undefined ? m[2] : attr('src');
+                const alt = m[3] === undefined ? m[1] : attr('alt') || '';
+                if (!hosted(url)) continue;
+                let ks = both(alt);
+                if (!ks.length && row && header) ks = both(header[cellAt(line, m.index)] || '');
+                if (!ks.length) { const l = inlineLabel(line.slice(0, m.index)); if (l) ks = [l]; }
+                if (!ks.length && label) ks = [label];
+                ks.forEach((k) => found.add(k));
+              }
+            }
+            const missing = ['Before', 'After'].filter((k) => !found.has(k.toLowerCase()));
+            if (!missing.length) return core.info(`UI files changed (${ui.length}); Before and After images found.`);
+            const list = ui.slice(0, 10).join(', ') + (ui.length > 10 ? `, +${ui.length - 10} more` : '');
+            core.setFailed(`UI files changed (${list}) but PR body lacks GitHub-hosted Before/After images (missing: ${missing.join(', ')}). Add a "Before" and "After" section with images uploaded to this PR, or a human may add label ${LABEL}.`);
