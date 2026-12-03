@@ -47,20 +47,44 @@ jobs:
               if (h === 'raw.githubusercontent.com') return img && p.startsWith(here);
               return false;
             };
+            // Rendered content only: HTML comments, fenced code blocks, and inline code are not screenshots.
+            const stripCode = (text) => {
+              const out = [];
+              let fence;
+              for (const line of text.split(/\r?\n/)) {
+                const m = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
+                if (fence) {
+                  if (m && m[1][0] === fence[0] && m[1].length >= fence.length && !m[2].trim()) fence = undefined;
+                  out.push('');
+                  continue;
+                }
+                if (m && !(m[1][0] === '`' && m[2].includes('`'))) { fence = m[1]; out.push(''); continue; }
+                out.push(line.replace(/`+[^`\n]*`+/g, ' '));
+              }
+              return out;
+            };
             // An image is Before/After by its alt text, its table column header, or the nearest label line above it.
             const kind = (s) => (String(s).match(/\b(before|after)\b/i) || [])[1]?.toLowerCase();
             const both = (s) => ['before', 'after'].filter((k) => new RegExp(`\\b${k}\\b`, 'i').test(s));
             const IMG = /!\[([^\]]*)\]\(\s*<?([^)\s>]*)|<img\b([^>]*)>/gi;
+            const isDelim = (s) => /^[\s|:-]+$/.test(s) && s.includes('|') && s.includes('-');
+            const col = (line, at) => line.slice(0, at).split('|').length - 1;
             const found = new Set();
             let label;
             let header;
-            for (const line of (pr.body || '').replace(/<!--[\s\S]*?-->/g, '').split(/\r?\n/)) {
-              const row = /^\s*\|/.test(line);
-              if (!row) header = undefined;
+            let inTable = false;
+            const lines = stripCode((pr.body || '').replace(/<!--[\s\S]*?-->/g, ''));
+            for (let i = 0; i < lines.length; i++) {
+              const line = lines[i];
+              const piped = line.includes('|');
+              const delim = isDelim(line);
+              // GFM tables: a header row directly above a separator row, with or without the optional leading pipe.
+              if (!inTable && piped && !delim && isDelim(lines[i + 1] || '')) { header = line.split('|'); inTable = true; }
+              else if (inTable && !piped) { inTable = false; header = undefined; }
+              const row = inTable && piped && !delim;
               const imgs = [...line.matchAll(IMG)];
               if (!imgs.length) {
-                if (row && !header && !/^[\s|:-]+$/.test(line)) header = line.split('|');
-                else if (!row && /^\W*(\w+\W+){0,2}(before|after)\b/i.test(line)) label = kind(line);
+                if (!row && !delim && /^\W*(\w+\W+){0,2}(before|after)\b/i.test(line)) label = kind(line);
                 continue;
               }
               for (const m of imgs) {
@@ -69,7 +93,7 @@ jobs:
                 const alt = m[3] === undefined ? m[1] : attr('alt') || '';
                 if (!hosted(url)) continue;
                 let ks = both(alt);
-                if (!ks.length && row && header) ks = both(header[line.slice(0, m.index).split('|').length - 1] || '');
+                if (!ks.length && row && header) ks = both(header[col(line, m.index)] || '');
                 if (!ks.length && label) ks = [label];
                 ks.forEach((k) => found.add(k));
               }
