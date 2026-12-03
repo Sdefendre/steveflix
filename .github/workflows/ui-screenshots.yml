@@ -68,18 +68,37 @@ jobs:
             const both = (s) => ['before', 'after'].filter((k) => new RegExp(`\\b${k}\\b`, 'i').test(s));
             const IMG = /!\[([^\]]*)\]\(\s*<?([^)\s>]*)|<img\b([^>]*)>/gi;
             const isDelim = (s) => /^[\s|:-]+$/.test(s) && s.includes('|') && s.includes('-');
-            const col = (line, at) => line.slice(0, at).split('|').length - 1;
+            const cells = (s) => {
+              const c = s.split('|').map((x) => x.trim());
+              if (c[0] === '') c.shift();
+              if (c[c.length - 1] === '') c.pop();
+              return c;
+            };
+            // Column of an image in a row, whether or not that row uses the optional leading pipe.
+            const cellAt = (line, at) => line.slice(0, at).split('|').length - 1 - (/^\s*\|/.test(line) ? 1 : 0);
             const found = new Set();
             let label;
             let header;
             let inTable = false;
-            const lines = stripCode((pr.body || '').replace(/<!--[\s\S]*?-->/g, ''));
+            const raw = stripCode((pr.body || '').replace(/<!--[\s\S]*?-->/g, ''));
+            // Reference-style images (![Before][before] with [before]: https://x) render like inline images.
+            const defs = new Map();
+            const kept = [];
+            for (const line of raw) {
+              const d = line.match(/^ {0,3}\[([^\]]+)\]:\s*<?(\S+?)>?(?:\s+["'(].*)?$/);
+              if (d) defs.set(d[1].toLowerCase().replace(/\s+/g, ' '), d[2]);
+              else kept.push(line);
+            }
+            const lines = kept.map((line) => line.replace(/!\[([^\]]*)\]\[([^\]]*)\]/g, (m, alt, ref) => {
+              const url = defs.get((ref || alt).toLowerCase().replace(/\s+/g, ' '));
+              return url ? `![${alt}](${url})` : m;
+            }));
             for (let i = 0; i < lines.length; i++) {
               const line = lines[i];
               const piped = line.includes('|');
               const delim = isDelim(line);
               // GFM tables: a header row directly above a separator row, with or without the optional leading pipe.
-              if (!inTable && piped && !delim && isDelim(lines[i + 1] || '')) { header = line.split('|'); inTable = true; }
+              if (!inTable && piped && !delim && isDelim(lines[i + 1] || '')) { header = cells(line); inTable = true; }
               else if (inTable && !piped) { inTable = false; header = undefined; }
               const row = inTable && piped && !delim;
               const imgs = [...line.matchAll(IMG)];
@@ -93,7 +112,7 @@ jobs:
                 const alt = m[3] === undefined ? m[1] : attr('alt') || '';
                 if (!hosted(url)) continue;
                 let ks = both(alt);
-                if (!ks.length && row && header) ks = both(header[col(line, m.index)] || '');
+                if (!ks.length && row && header) ks = both(header[cellAt(line, m.index)] || '');
                 if (!ks.length && label) ks = [label];
                 ks.forEach((k) => found.add(k));
               }
