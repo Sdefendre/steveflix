@@ -11,7 +11,7 @@ A streaming-style personal watchlist that runs as a Progressive Web App. Plain H
 - **Live search.** The nav search filters every title by name, cast, genre, service, and notes as you type.
 - **Detail view.** Clicking a card opens a modal with synopsis, your rating and review, where-to-watch links, release and digital dates, seasons and schedule, cast, director, creators, genres, and review scores.
 - **Foldable layout.** On dual-screen devices the open title docks beside the list instead of covering it.
-- **Installable and offline.** A web app manifest and service worker let the app install to a home screen and load offline.
+- **Installable and offline.** The manifest supports home-screen installation. The service worker caches the app shell and same-origin assets as they load. Open the app online before using it offline. Trailer and streaming links require a connection.
 
 ## Stack
 
@@ -50,7 +50,7 @@ steveflix/
   .nojekyll             disables Jekyll processing on GitHub Pages
 ```
 
-Watchlist data lives in the `SEED` object at the top of the script in `index.html`.
+The checked-in watchlist comes from the `SEED` object in [index.html](index.html). When publishing a new snapshot, update the embedded items and `seedVersion` and bump the cache name in [sw.js](sw.js). Reload the live site and check the version displayed in the footer.
 
 ## Contributing
 
