@@ -32,6 +32,16 @@ Open `http://localhost:8000`. The service worker registers only on HTTPS or loca
 
 Opening `index.html` straight from disk shows the layout, but the manifest and service worker won't register.
 
+## Tests
+
+Run the Node regression tests with:
+
+```bash
+node --test tests/*.test.mjs
+```
+
+The date-boundary test runs the page's actual release-date logic at a fixed US-evening instant. It guards against showing a title as available early when UTC has already crossed into its release date.
+
 ## Deployment
 
 GitHub Pages serves the `main` branch. Push to `main` and the site updates.
