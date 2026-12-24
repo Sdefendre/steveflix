@@ -82,7 +82,13 @@ const items = SEED.items;
 const esc = s => String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const STAT = {want:"To Watch",watching:"Continue Watching",watched:"Finished"};
 const fmtD = d => { if(!d) return ""; const t=new Date(d+"T12:00:00"); return isNaN(t)?d:t.toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"}); };
-const today = new Date().toISOString().slice(0,10);
+// Release dates represent local calendar days. UTC formatting can classify an
+// item incorrectly for several hours around midnight in US time zones.
+const localDateKey = (date = new Date()) => {
+  const pad = value => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+};
+const today = localDateKey();
 const plat = i => (i.whereToWatch||i.availableOn||i.theater||"").toString().split(/[,(;]/)[0].trim();
 const grad = s => { let h=0; for(const c of s) h=(h*31+c.charCodeAt(0))%360; return `linear-gradient(160deg,hsl(${h},55%,32%),hsl(${(h+40)%360},60%,12%))`; };
 const SVC=[["netflix","#E50914","N"],["hbo","#5822B4","max"],["apple","#1d1d1f","tv"],["prime","#00A8E1","prime"],["hulu","#1CE783","hulu"],["disney","#113CCF","D+"],["peacock","#000","🦚"],["paramount","#0064FF","P+"],["tubi","#FA382F","tubi"],["mgm","#a07b2c","MGM+"],["fandango","#FF7300","🎟"],["movies anywhere","#2b3a67","MA"],["google","#34A853","▶"]];
