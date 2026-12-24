@@ -22,15 +22,15 @@ A streaming-style personal watchlist that runs as a Progressive Web App. Plain H
 
 ## Run locally
 
-Serve the repo root so the manifest and service worker resolve:
+Serve the repo root so relative paths and the web app manifest resolve:
 
 ```bash
 python3 -m http.server 8000
 ```
 
-Open `http://localhost:8000`. The service worker registers only on HTTPS or localhost.
+Open `http://localhost:8000`. Note that `index.html` registers `sw.js` only when `location.protocol === "https:"`, so local HTTP previews skip service worker caching while HTTPS deployments (such as GitHub Pages) register it.
 
-Opening `index.html` straight from disk shows the layout, but the manifest and service worker won't register.
+Opening `index.html` straight from disk shows the layout, but relative manifest requests and service worker registration won't run.
 
 ## Tests
 
@@ -50,14 +50,15 @@ GitHub Pages serves the `main` branch. Push to `main` and the site updates.
 
 ```text
 steveflix/
-  index.html            app markup, styles, title data, and UI logic
-  manifest.webmanifest  web app manifest
-  sw.js                 service worker with offline cache
-  posters/              poster and backdrop images
-  icon-192.png          PWA icon, 192x192
-  icon-512.png          PWA icon, 512x512
-  apple-touch-icon.png  iOS home screen icon
-  .nojekyll             disables Jekyll processing on GitHub Pages
+  index.html                  app markup, styles, title data, and UI logic
+  manifest.webmanifest        web app manifest
+  sw.js                       service worker with offline cache
+  posters/                    poster and backdrop images
+  tests/local-date-key.test.mjs  release-date local-calendar regression test
+  icon-192.png                PWA icon, 192x192
+  icon-512.png                PWA icon, 512x512
+  apple-touch-icon.png        iOS home screen icon
+  .nojekyll                   disables Jekyll processing on GitHub Pages
 ```
 
 The checked-in watchlist comes from the `SEED` object in [index.html](index.html). When publishing a new snapshot, update the embedded items and `seedVersion` and bump the cache name in [sw.js](sw.js). Reload the live site and check the version displayed in the footer.
